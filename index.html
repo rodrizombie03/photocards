@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Plantilla Exacta Photocards K-Pop (5.5 x 8.5 cm)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+    background: #f0f2f5;
+    color: #1f2937;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .controls {
+    background: #fff;
+    padding: 16px 24px;
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    margin-bottom: 24px;
+    max-width: 820px;
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .controls h2 { font-size: 16px; width: 100%; margin-bottom: 4px; }
+  .controls p { font-size: 13px; color: #4b5563; width: 100%; margin-bottom: 8px; }
+  .btn-group { display: flex; gap: 10px; flex-wrap: wrap; }
+  button, label.btn {
+    background: #2563eb;
+    color: #fff;
+    border: none;
+    padding: 9px 15px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-block;
+  }
+  button:hover, label.btn:hover { background: #1d4ed8; }
+  button.secondary { background: #4b5563; }
+  button.secondary:hover { background: #374151; }
+  button.print { background: #059669; }
+  button.print:hover { background: #047857; }
+  input[type="file"] { display: none; }
+
+  .sheet-label {
+    font-weight: bold;
+    font-size: 14px;
+    margin: 10px 0 6px;
+    color: #374151;
+  }
+
+  /* Hoja Tamaño Carta exacta: 215.9mm x 279.4mm */
+  .sheet {
+    width: 215.9mm;
+    height: 279.4mm;
+    background: #ffffff;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin-bottom: 24px;
+    position: relative;
+  }
+
+  /* Cuadrícula 3x3 de 55mm x 85mm con separación de 2mm para corte */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, 55mm);
+    grid-template-rows: repeat(3, 85mm);
+    gap: 2mm;
+  }
+
+  .card {
+    width: 55mm;
+    height: 85mm;
+    border: 0.3mm dashed #9ca3af;
+    border-radius: 3mm; /* Esquinas redondeadas estándar */
+    overflow: hidden;
+    position: relative;
+    background: #f9fafb;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+  }
+  .card img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .card span {
+    font-size: 11px;
+    color: #6b7280;
+    text-align: center;
+    padding: 8px;
+    pointer-events: none;
+  }
+
+  /* Reglas exactas de impresión */
+  @media print {
+    @page {
+      size: letter portrait;
+      margin: 0;
+    }
+    body {
+      background: none;
+      padding: 0;
+    }
+    .controls, .sheet-label {
+      display: none !important;
+    }
+    .sheet {
+      box-shadow: none;
+      margin: 0;
+      page-break-after: always;
+    }
+    .sheet:last-child {
+      page-break-after: auto;
+    }
+    .card {
+      border: 0.15mm solid #e5e7eb; /* Guía muy tenue para recortar */
+    }
+    .card span {
+      display: none;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="controls">
+  <h2>Generador de Photocards (5.5 × 8.5 cm - Hoja Carta Doble Cara)</h2>
+  <p>Haz clic en cada recuadro para subir una foto individual, o usa los botones para cargar varias a la vez. El reverso ya está invertido en espejo para que coincida al imprimir.</p>
+  <div class="btn-group">
+    <label class="btn">
+      1. Cargar 9 Frentes
+      <input type="file" id="bulkFront" accept="image/*" multiple>
+    </label>
+    <label class="btn secondary">
+      2. Cargar 1 Reverso para todas
+      <input type="file" id="singleBack" accept="image/*">
+    </label>
+    <label class="btn secondary">
+      O cargar 9 Reversos distintos
+      <input type="file" id="bulkBack" accept="image/*" multiple>
+    </label>
+    <button class="print" onclick="window.print()">3. Guardar PDF / Imprimir</button>
+  </div>
+</div>
+
+<div class="sheet-label">PÁGINA 1: FRENTE (Orden normal: 1 a 9)</div>
+<div class="sheet">
+  <div class="grid" id="frontGrid"></div>
+</div>
+
+<div class="sheet-label">PÁGINA 2: REVERSO (Invertido horizontalmente para coincidir al voltear la hoja)</div>
+<div class="sheet">
+  <div class="grid" id="backGrid"></div>
+</div>
+
+<script>
+  const frontGrid = document.getElementById('frontGrid');
+  const backGrid = document.getElementById('backGrid');
+
+  // Mapeo en espejo horizontal por fila para el reverso:
+  // Fila 1: 0,1,2 -> 2,1,0 | Fila 2: 3,4,5 -> 5,4,3 | Fila 3: 6,7,8 -> 8,7,6
+  const mirrorOrder = [2, 1, 0, 5, 4, 3, 8, 7, 6];
+
+  function createSlot(index, type) {
+    const div = document.createElement('div');
+    div.className = 'card';
+    div.dataset.index = index;
+    div.innerHTML = `<span>${type === 'front' ? 'Frente #' + (index + 1) : 'Reverso #' + (index + 1)}<br>(Clic para foto)</span>`;
+    
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.onchange = (e) => {
+      if (e.target.files[0]) setCardImage(div, e.target.files[0]);
+    };
+    
+    div.onclick = () => input.click();
+    return div;
+  }
+
+  function setCardImage(cardElement, file) {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      cardElement.innerHTML = `<img src="${e.target.result}">`;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // Inicializar 9 espacios frontales
+  for (let i = 0; i < 9; i++) {
+    frontGrid.appendChild(createSlot(i, 'front'));
+  }
+
+  // Inicializar 9 espacios traseros en orden espejo
+  mirrorOrder.forEach((logicalIndex) => {
+    backGrid.appendChild(createSlot(logicalIndex, 'back'));
+  });
+
+  // Carga masiva de frentes
+  document.getElementById('bulkFront').onchange = (e) => {
+    const files = Array.from(e.target.files).slice(0, 9);
+    const cards = frontGrid.querySelectorAll('.card');
+    files.forEach((file, i) => setCardImage(cards[i], file));
+  };
+
+  // Cargar un mismo reverso para las 9 tarjetas
+  document.getElementById('singleBack').onchange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    backGrid.querySelectorAll('.card').forEach(card => setCardImage(card, file));
+  };
+
+  // Carga masiva de 9 reversos respetando el espejo
+  document.getElementById('bulkBack').onchange = (e) => {
+    const files = Array.from(e.target.files).slice(0, 9);
+    const cards = backGrid.querySelectorAll('.card');
+    cards.forEach(card => {
+      const logicalIdx = parseInt(card.dataset.index);
+      if (files[logicalIdx]) setCardImage(card, files[logicalIdx]);
+    });
+  };
+</script>
+</body>
+</html>
